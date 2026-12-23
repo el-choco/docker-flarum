@@ -181,32 +181,42 @@ fi
 
 if [ "${counttables}" -eq "0" ]; then
   echo "First install detected..."
-  gosu flarum:flarum cat >/tmp/config.yml <<EOL
+  file_env FLARUM_ADMIN_PASSWORD
+  if [ "${#FLARUM_ADMIN_PASSWORD}" -lt 8 ]; then
+    echo >&2 "First install requires FLARUM_ADMIN_PASSWORD or FLARUM_ADMIN_PASSWORD_FILE (at least 8 characters)."
+    exit 1
+  fi
+  # Quote user input as JSON strings (valid YAML), including colons and quotes.
+  yaml_string() { printf '%s' "$1" | jq -Rs .; }
+  (
+    umask 077
+    dir=$(mktemp -d)
+    trap 'rm -rf -- "$dir"' EXIT
+    cat >"$dir/config.yml" <<EOL
 debug: ${FLARUM_DEBUG}
-baseUrl: ${FLARUM_BASE_URL}
+baseUrl: $(yaml_string "$FLARUM_BASE_URL")
 databaseConfiguration:
   driver: ${DB_DRIVER}
-  host: ${DB_HOST}
-  database: ${DB_NAME}
-  username: ${DB_USER}
-  password: ${DB_PASSWORD}
-  prefix: ${DB_PREFIX}
+  host: $(yaml_string "$DB_HOST")
+  database: $(yaml_string "$DB_NAME")
+  username: $(yaml_string "$DB_USER")
+  password: $(yaml_string "$DB_PASSWORD")
+  prefix: $(yaml_string "$DB_PREFIX")
   port: ${DB_PORT}
 adminUser:
-  username: flarum
-  password: flarum
-  password_confirmation: flarum
-  email: flarum@flarum.docker
+  username: $(yaml_string "${FLARUM_ADMIN_USERNAME:-flarum}")
+  password: $(yaml_string "$FLARUM_ADMIN_PASSWORD")
+  password_confirmation: $(yaml_string "$FLARUM_ADMIN_PASSWORD")
+  email: $(yaml_string "${FLARUM_ADMIN_EMAIL:-flarum@flarum.docker}")
 settings:
-  forum_title: ${FLARUM_FORUM_TITLE}
+  forum_title: $(yaml_string "$FLARUM_FORUM_TITLE")
 EOL
-  gosu flarum:flarum php flarum install --file=/tmp/config.yml
+    chown flarum:flarum "$dir" "$dir/config.yml"
+    gosu flarum:flarum php flarum install --file="$dir/config.yml"
+  )
   gosu flarum:flarum touch /data/assets/rev-manifest.json
-  echo ">>"
-  echo ">> WARNING: Flarum has been installed with the default credentials (flarum/flarum)"
-  echo ">> Please connect to ${FLARUM_BASE_URL} and change them!"
-  echo ">>"
 fi
+unset FLARUM_ADMIN_PASSWORD FLARUM_ADMIN_PASSWORD_FILE
 
 echo "Creating Flarum config file..."
 gosu flarum:flarum cat >/opt/flarum/config.php <<EOL

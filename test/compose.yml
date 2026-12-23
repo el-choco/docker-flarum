@@ -33,6 +33,7 @@ services:
       - "TZ"
       - "PUID"
       - "PGID"
+      - "FLARUM_ADMIN_PASSWORD=ci-only-test-2026"
       - "DB_HOST=db"
       - "DB_NAME=${MYSQL_DATABASE}"
       - "DB_USER=${MYSQL_USER}"

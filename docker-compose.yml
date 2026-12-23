@@ -1,0 +1,65 @@
+services:
+  flarum:
+    image: paquele/flarum:2.1.0
+    restart: unless-stopped
+    ports:
+      - "8885:8000"
+    volumes:
+      - ./flarum2/data:/data
+      - ./flarum2/extend.php:/opt/flarum/extend.php:ro
+    environment:
+      TZ: Europe/Berlin
+      PUID: 1000
+      PGID: 1000
+      MEMORY_LIMIT: 512M
+      FLARUM_BASE_URL: https://yourdomain.com
+      DB_HOST: db
+      DB_NAME: flarum
+      DB_USER: flarum
+      DB_PASSWORD: testpasswort
+      DB_NOPREFIX: "true"
+      COMPOSER_HOME: /data/extensions/composer-home
+    depends_on:
+      - db
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "8", "-o", "/dev/null", "http://127.0.0.1:8000/"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 120s
+
+  cron:
+    image: paquele/flarum:2.1.0
+    restart: unless-stopped
+    volumes:
+      - ./flarum2/data:/data
+      - ./flarum2/extend.php:/opt/flarum/extend.php:ro
+    environment:
+      TZ: Europe/Berlin
+      PUID: 1000
+      PGID: 1000
+      MEMORY_LIMIT: 512M
+      FLARUM_BASE_URL: https://yourdomain.com
+      DB_HOST: db
+      DB_NAME: flarum
+      DB_USER: flarum
+      DB_PASSWORD: testpasswort
+      DB_NOPREFIX: "true"
+      COMPOSER_HOME: /data/extensions/composer-home
+      SIDECAR_CRON: "1"
+      CRON_SCHEDULE: "* * * * *"
+    depends_on:
+      flarum:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpasswort
+      MARIADB_DATABASE: flarum
+      MARIADB_USER: flarum
+      MARIADB_PASSWORD: testpasswort
+    volumes:
+      - ./flarum2/db:/var/lib/mysql
+      - ./flarum2/import:/docker-entrypoint-initdb.d:ro

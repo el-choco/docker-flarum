@@ -1,0 +1,56 @@
+# Existing installation. Set DATA_DIR to the parent of data/ and extend.php.
+# Keep the original db service in your stack. Do not start a second database.
+x-forum: &forum
+  image: ${FLARUM_IMAGE:-paquele/flarum:2.1.0}
+  restart: unless-stopped
+  volumes:
+    - "${DATA_DIR:?Set DATA_DIR}/data:/data"
+    - "${DATA_DIR:?Set DATA_DIR}/extend.php:/opt/flarum/extend.php:ro"
+  environment: &env
+    TZ: Europe/Berlin
+    PUID: 1000
+    PGID: 1000
+    MEMORY_LIMIT: 512M
+    FLARUM_BASE_URL: ${FLARUM_BASE_URL:?Set FLARUM_BASE_URL}
+    DB_HOST: db
+    DB_NAME: flarum
+    DB_USER: flarum
+    DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    DB_NOPREFIX: "true"
+    COMPOSER_HOME: /data/extensions/composer-home
+
+services:
+  flarum:
+    <<: *forum
+    ports:
+      - "8885:8000"
+    depends_on:
+      - db
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "8", "-o", "/dev/null", "http://127.0.0.1:8000/"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 120s
+
+  cron:
+    <<: *forum
+    depends_on:
+      flarum:
+        condition: service_healthy
+    environment:
+      <<: *env
+      SIDECAR_CRON: "1"
+      CRON_SCHEDULE: "* * * * *"
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: flarum
+      MARIADB_USER: flarum
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
+    volumes:
+      - "${DATA_DIR:?Set DATA_DIR}/db:/var/lib/mysql"
+      - "${DATA_DIR:?Set DATA_DIR}/import:/docker-entrypoint-initdb.d:ro"

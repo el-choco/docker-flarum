@@ -1,4 +1,56 @@
-## Container updated to version 2.1.0
+# Changes in the `el-choco/docker-flarum` Fork
+
+**Date:** December 23, 2026  
+**Based on:** `crazy-max/docker-flarum`
+
+## 1. Flarum Update
+
+- Updated Flarum from 2.0.2 to **2.1.0 Stable**.
+
+## 2. Streaming Support
+
+- Disabled PHP output buffering.
+- Disabled PHP Zlib compression.
+- Disabled Nginx FastCGI buffering.
+- Added forwarding of the `X-Accel-Buffering` header.
+- Added `postpone_output 0`.
+
+## 3. Fresh Installation Fixes
+
+- Fixed an installation issue caused by the default password being too short for Flarum 2.1.
+- Introduced configurable administrator credentials.
+- Added Docker Secrets support for the administrator password.
+- Existing installations remain unaffected.
+
+## 4. Scheduler
+
+- Added a Portainer-compatible Docker Compose template with a dedicated cron container.
+- Scheduled tasks run every minute.
+- Added a health check for the Flarum container.
+
+## 5. GitHub Actions and Docker Hub
+
+- Implemented an automated Docker build workflow.
+- Added support for AMD64 and ARM64 architectures.
+- Automated publishing to Docker Hub under `paquele/flarum`.
+- Added version-specific tags and the `latest` tag.
+- Integrated build caching.
+
+## 6. Testing and Documentation
+
+- Updated installation tests for Flarum 2.1.
+- Added an automated streaming test.
+- Updated the README.
+- All recently executed workflows passed successfully.
+
+---
+
+**Compatibility with existing CrazyMax data directories and Docker volumes has been maintained.**
+
+- [GitHub Repository](https://github.com/el-choco/docker-flarum)
+- [Docker Hub](https://hub.docker.com/r/paquele/flarum)
+- [Changes in Pull Request #1](https://github.com/el-choco/docker-flarum/pull/1)
+
 
 ---
 
@@ -193,11 +245,16 @@ docker compose up -d
 
 ### First launch
 
-On first launch, an initial administrator user will be created:
+For an empty database set `FLARUM_ADMIN_PASSWORD_FILE` to a mounted secret
+or set `FLARUM_ADMIN_PASSWORD` (minimum eight characters). Use one only.
+Optional: `FLARUM_ADMIN_USERNAME` (default `flarum`) and `FLARUM_ADMIN_EMAIL`
+(default `flarum@flarum.docker`). Set a real email address for account recovery.
+Remove these variables after setup. Existing accounts are never reset by these
+settings. Never use the CI test password in production.
 
-| Login    | Password |
-|----------|----------|
-| `flarum` | `flarum` |
+See [Portainer example](examples/portainer/compose.yml) for an existing forum
+with one scheduler. Keep your existing database settings, volumes and image tag.
+Disable other scheduled invocations of `schedule:run` for the same forum.
 
 ### Scheduler
 
