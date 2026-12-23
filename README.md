@@ -1,3 +1,7 @@
+## Container updated to version 2.1.0
+
+---
+
 <p align="center"><a href="https://github.com/crazy-max/docker-flarum" target="_blank"><img height="128" src="https://raw.githubusercontent.com/crazy-max/docker-flarum/master/.github/docker-flarum.jpg"></a></p>
 
 <p align="center">
