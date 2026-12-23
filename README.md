@@ -193,11 +193,16 @@ docker compose up -d
 
 ### First launch
 
-On first launch, an initial administrator user will be created:
+For an empty database set `FLARUM_ADMIN_PASSWORD_FILE` to a mounted secret
+or set `FLARUM_ADMIN_PASSWORD` (minimum eight characters). Use one only.
+Optional: `FLARUM_ADMIN_USERNAME` (default `flarum`) and `FLARUM_ADMIN_EMAIL`
+(default `flarum@flarum.docker`). Set a real email address for account recovery.
+Remove these variables after setup. Existing accounts are never reset by these
+settings. Never use the CI test password in production.
 
-| Login    | Password |
-|----------|----------|
-| `flarum` | `flarum` |
+See [Portainer example](examples/portainer/compose.yml) for an existing forum
+with one scheduler. Keep your existing database settings, volumes and image tag.
+Disable other scheduled invocations of `schedule:run` for the same forum.
 
 ### Scheduler
 
