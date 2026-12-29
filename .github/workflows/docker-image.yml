@@ -2,28 +2,73 @@ name: Build and Push Flarum Docker Image
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
   push:
-    branches:
-      - master
+    branches: [master]
     paths:
       - Dockerfile
       - rootfs/**
+      - test/**
+      - docker-bake.hcl
+      - .github/scripts/flarum-version.py
+      - .github/workflows/test.yml
       - .github/workflows/docker-image.yml
 
 permissions:
   contents: read
 
-env:
-  FLARUM_VERSION: "2.1.0"
-  IMAGE_NAME: flarum
+concurrency:
+  group: flarum-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  release:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-
+    outputs:
+      current: ${{ steps.version.outputs.current }}
+      target: ${{ steps.version.outputs.target }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          current=$(python3 .github/scripts/flarum-version.py)
+          target=$current
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            target=$(curl -fsSL --retry 3 --max-time 60 https://repo.packagist.org/p2/flarum/core.json |
+              python3 .github/scripts/flarum-version.py --latest)
+          fi
+          echo "Flarum: $current -> $target"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: release
+    if: github.event_name != 'schedule' || needs.release.outputs.current != needs.release.outputs.target
+    uses: ./.github/workflows/test.yml
+    with:
+      version: ${{ needs.release.outputs.target }}
+
+  build:
+    needs: [release, test]
+    runs-on: ubuntu-latest
+    env:
+      FLARUM_VERSION: ${{ needs.release.outputs.target }}
+      IMAGE_NAME: flarum
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare tested version and check master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/flarum-version.py "$FLARUM_VERSION"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -51,3 +96,23 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  update-pins:
+    needs: [release, build]
+    if: needs.release.outputs.current != needs.release.outputs.target
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record published release
+        env:
+          CURRENT: ${{ needs.release.outputs.current }}
+          TARGET: ${{ needs.release.outputs.target }}
+        run: |
+          python3 .github/scripts/flarum-version.py "$TARGET"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Dockerfile examples/portainer/compose.yml
+          git commit -m "Update Flarum $CURRENT to $TARGET"
+          git push origin HEAD:master

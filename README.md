@@ -1,11 +1,12 @@
 # Changes in the `el-choco/docker-flarum` Fork
 
-**Date:** December 23, 2026  
+**Date:** December 29, 2026  
 **Based on:** `crazy-max/docker-flarum`
 
 ## 1. Flarum Update
 
-- Updated Flarum from 2.0.2 to **2.1.0 Stable**.
+- Updated Flarum from 2.0.2 to 2.1.0, then to 2.1.1.
+- The Dockerfile pins the current Flarum version. The [Portainer example](examples/portainer/compose.yml) uses the matching image.
 
 ## 2. Streaming Support
 
@@ -30,7 +31,9 @@
 
 ## 5. GitHub Actions and Docker Hub
 
-- Implemented an automated Docker build workflow.
+- GitHub Actions checks Packagist for stable `flarum/core` releases every six hours at 00:17, 06:17, 12:17 and 18:17 UTC. Only numeric X.Y.Z releases qualify. A scheduled check with no newer release skips testing and publishing.
+- The installation, streaming, cron and extension tests must pass before publishing. After a successful automatic release the bot updates the Dockerfile and Portainer example on `master`. Keep Actions enabled and allow the workflow to push those files.
+- Run **Build and Push Flarum Docker Image** manually on `master` to rebuild the pinned version. To deploy a new version, update both the web and cron image tags in your own stack. This workflow does not change running containers.
 - Added support for AMD64 and ARM64 architectures.
 - Automated publishing to Docker Hub under `paquele/flarum`.
 - Added version-specific tags and the `latest` tag.
