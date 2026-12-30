@@ -1,6 +1,6 @@
 # Changes in the `el-choco/docker-flarum` Fork
 
-**Date:** December 29, 2026  
+**Date:** December 30, 2026  
 **Based on:** `crazy-max/docker-flarum`
 
 ## 1. Flarum Update
@@ -23,10 +23,11 @@
 - Added Docker Secrets support for the administrator password.
 - Existing installations remain unaffected.
 
-## 4. Scheduler
+## 4. Scheduler and database queue
 
 - Added a Portainer-compatible Docker Compose template with a dedicated cron container.
-- Scheduled tasks run every minute.
+- The scheduler runs every minute.
+- Flarum 2.1.1 now supports `FLARUM_QUEUE_DRIVER` in this image. The [Portainer example](examples/portainer/compose.yml) enables the [database queue](#database-queue) for both services.
 - Added a health check for the Flarum container.
 
 ## 5. GitHub Actions and Docker Hub
@@ -44,7 +45,7 @@
 - Updated installation tests for Flarum 2.1.
 - Added an automated streaming test.
 - Updated the README.
-- All recently executed workflows passed successfully.
+- [Build #10](https://github.com/el-choco/docker-flarum/actions/runs/52721372060) passed and published the [queue update](https://github.com/el-choco/docker-flarum/commit/e44fe0090f6c09db4236e53581fd1d8ee1a76443) on December 30, 2026. A live deployment confirmed that the scheduler ran `queue:work` successfully and the “Jobs run while visitors wait” warning disappeared.
 
 ---
 
@@ -96,6 +97,7 @@ ___
 * [Notes](#notes)
   * [First launch](#first-launch)
   * [Scheduler](#scheduler)
+  * [Database queue](#database-queue)
   * [Manage extensions](#manage-extensions)
   * [Sending mails with SMTP](#sending-mails-with-smtp)
 * [Contributing](#contributing)
@@ -125,22 +127,7 @@ docker buildx bake image-all
 
 ## Image
 
-| Registry                                                                                          | Image                      |
-|---------------------------------------------------------------------------------------------------|----------------------------|
-| [Docker Hub](https://hub.docker.com/r/crazymax/flarum/)                                           | `crazymax/flarum`          |
-| [GitHub Container Registry](https://github.com/users/crazy-max/packages/container/package/flarum) | `ghcr.io/crazy-max/flarum` |
-
-Following platforms for this image are available:
-
-```
-$ docker buildx imagetools inspect crazymax/flarum --format "{{json .Manifest}}" | \
-  jq -r '.manifests[] | select(.platform.os != null and .platform.os != "unknown") | .platform | "\(.os)/\(.architecture)\(if .variant then "/" + .variant else "" end)"'
-
-linux/amd64
-linux/arm/v6
-linux/arm/v7
-linux/arm64
-```
+This fork publishes [`paquele/flarum`](https://hub.docker.com/r/paquele/flarum) for `linux/amd64` and `linux/arm64`. Use the same tag for the web and cron services. Choose a version tag such as `2.1.1` to stay on that Flarum release, or `latest` to follow new releases.
 
 ## Environment variables
 
@@ -161,6 +148,7 @@ linux/arm64
 
 ### Flarum
 
+* `FLARUM_QUEUE_DRIVER`: Selects `sync` or `database`. The image defaults to `sync` when unset or empty. Any other non-empty value stops startup. See [Database queue](#database-queue).
 * `FLARUM_DEBUG`: Enables or disables debug mode, used to troubleshoot issues (default `false`)
 * `FLARUM_BASE_URL`: The URL to your Flarum installation **required**
 * `FLARUM_FORUM_TITLE`: Flarum forum title, only used during first installation (default `Flarum Dockerized`)
@@ -228,7 +216,7 @@ docker run -d -p 8000:8000 --name flarum \
   -v $(pwd)/data:/data \
   -e "DB_HOST=db" \
   -e "FLARUM_BASE_URL=http://127.0.0.1:8000" \
-  crazymax/flarum:latest
+  paquele/flarum:latest
 ```
 
 > [!WARNING]
@@ -275,11 +263,31 @@ docker run -d --name flarum_cron \
   -e "DB_PASSWORD=flarum" \
   -e "FLARUM_BASE_URL=http://127.0.0.1:8000" \
   -e "SIDECAR_CRON=1" \
-  crazymax/flarum:latest
+  paquele/flarum:latest
 ```
 
 Run only one cron sidecar per Flarum installation. The default
 `CRON_SCHEDULE` runs `php flarum schedule:run` every minute.
+
+### Database queue
+
+With `sync`, visitors wait for jobs such as notification emails to finish before the page loads. With `database`, Flarum stores jobs in the forum database. The existing [scheduler](#scheduler) starts the worker every minute, so jobs may wait until the next run. This setup requires no Redis server or additional worker container.
+
+The [Portainer example](examples/portainer/compose.yml) defaults to `database` through its shared environment block. Existing stacks keep using `sync` until you enable the queue. The startup script regenerates `config.php` in each container, so configure the driver in Compose.
+
+#### Enable the queue in an existing Portainer stack
+
+1. Add this line under `environment` in **both** `flarum` and `cron`. If both services inherit a shared environment block, add it there once.
+
+   ```yaml
+   FLARUM_QUEUE_DRIVER: database
+   ```
+
+2. Keep `CRON_SCHEDULE: "* * * * *"` on the cron service. Use the same database and image tag for both services.
+3. Select **Update the stack**, enable **Re-pull image and redeploy**, and confirm. The queue update reused the existing `paquele/flarum:2.1.1` and `paquele/flarum:latest` tags. The forum may briefly return HTTP 502 while the web container starts.
+4. After the first scheduler run, check that the dashboard shows an active scheduler and `database` as the queue driver. Look for `queue:work` followed by `DONE` in the cron logs. Check the dashboard for pending and failed jobs.
+
+**Switching back to sync** — Let pending jobs finish first. Set `FLARUM_QUEUE_DRIVER: sync` on both services and redeploy. Switching drivers leaves any remaining jobs in the database.
 
 ### Manage extensions
 
