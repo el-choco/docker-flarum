@@ -5,7 +5,9 @@
 
 ## 1. Flarum Update
 
-- Updated Flarum from 2.0.2 to 2.1.0, then to 2.1.1.
+- Updated Flarum from 2.0.2 to 2.1.0, then to 2.1.1 and **2.1.2**.
+- Flarum 2.1.2 fixes an XSS vulnerability affecting earlier releases, including 2.1.1 ([security advisory](https://github.com/flarum/framework/security/advisories/GHSA-42q4-gq63-878r)). Upgrading is recommended.
+- The 2.1.2 release also includes a mobile header logo option, improved Extension Manager library support, a composer preview that no longer requires XSLT, and further bug fixes. See the [upstream changelog](https://github.com/flarum/framework/blob/v2.1.2/CHANGELOG.md). After upgrading, run `php flarum cache:clear`.
 - The Dockerfile pins the current Flarum version. The [Portainer example](examples/portainer/compose.yml) uses the matching image.
 
 ## 2. Streaming Support
@@ -27,8 +29,9 @@
 
 - Added a Portainer-compatible Docker Compose template with a dedicated cron container.
 - The scheduler runs every minute.
-- Flarum 2.1.1 now supports `FLARUM_QUEUE_DRIVER` in this image. The [Portainer example](examples/portainer/compose.yml) enables the [database queue](#database-queue) for both services.
+- Added `FLARUM_QUEUE_DRIVER` support in 2.1.1 and retained it in 2.1.2. The [Portainer example](examples/portainer/compose.yml) enables the [database queue](#database-queue) for both services.
 - Added a health check for the Flarum container.
+- Flarum 2.1.2 includes the upstream dependency fix for the scheduler's `schedule:finish` command.
 
 ## 5. GitHub Actions and Docker Hub
 
@@ -37,7 +40,7 @@
 - Run **Build and Push Flarum Docker Image** manually on `master` to rebuild the pinned version. To deploy a new version, update both the web and cron image tags in your own stack. This workflow does not change running containers.
 - Added support for AMD64 and ARM64 architectures.
 - Automated publishing to Docker Hub under `paquele/flarum`.
-- Added version-specific tags and the `latest` tag.
+- Added version-specific tags and the `latest` tag. The current published release is `paquele/flarum:2.1.2`, also available as `paquele/flarum:latest`.
 - Integrated build caching.
 
 ## 6. Testing and Documentation
@@ -46,6 +49,7 @@
 - Added an automated streaming test.
 - Updated the README.
 - [Build #10](https://github.com/el-choco/docker-flarum/actions/runs/52721372060) passed and published the [queue update](https://github.com/el-choco/docker-flarum/commit/e44fe0090f6c09db4236e53581fd1d8ee1a76443) on December 30, 2026. A live deployment confirmed that the scheduler ran `queue:work` successfully and the “Jobs run while visitors wait” warning disappeared.
+- [Build #12](https://github.com/el-choco/docker-flarum/actions/runs/52772230917) passed the automated tests and published the [Flarum 2.1.2 update](https://github.com/el-choco/docker-flarum/commit/39907e0e0925d9f859fdf17a6a59c3b0e2e8f7e3) on December 30, 2026. Both Docker Hub tags, `2.1.2` and `latest`, were verified for AMD64 and ARM64.
 
 ---
 
