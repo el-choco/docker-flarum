@@ -1,6 +1,12 @@
 #!/bin/bash
 set -eo pipefail
 
+FLARUM_QUEUE_DRIVER=${FLARUM_QUEUE_DRIVER:-sync}
+case "$FLARUM_QUEUE_DRIVER" in
+  sync|database) ;;
+  *) echo "FLARUM_QUEUE_DRIVER must be sync or database" >&2; exit 1 ;;
+esac
+
 cd /opt/flarum || exit 1
 
 function fixperms() {
@@ -221,6 +227,7 @@ unset FLARUM_ADMIN_PASSWORD FLARUM_ADMIN_PASSWORD_FILE
 echo "Creating Flarum config file..."
 gosu flarum:flarum cat >/opt/flarum/config.php <<EOL
 <?php return array (
+  'queue' => array ('driver' => '${FLARUM_QUEUE_DRIVER}'),
   'debug' => ${FLARUM_DEBUG},
   'database' =>
   array (

@@ -10,6 +10,8 @@ x-forum: &forum
     TZ: Europe/Berlin
     PUID: 1000
     PGID: 1000
+    # Both services must use the same driver. Keep cron running every minute.
+    FLARUM_QUEUE_DRIVER: ${FLARUM_QUEUE_DRIVER:-database}
     MEMORY_LIMIT: 512M
     FLARUM_BASE_URL: ${FLARUM_BASE_URL:?Set FLARUM_BASE_URL}
     DB_HOST: db
