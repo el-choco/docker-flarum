@@ -1,7 +1,7 @@
 # Existing installation. Set DATA_DIR to the parent of data/ and extend.php.
 # Keep the original db service in your stack. Do not start a second database.
 x-forum: &forum
-  image: ${FLARUM_IMAGE:-paquele/flarum:2.1.1}
+  image: ${FLARUM_IMAGE:-paquele/flarum:2.1.2}
   restart: unless-stopped
   volumes:
     - "${DATA_DIR:?Set DATA_DIR}/data:/data"
